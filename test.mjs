@@ -1,6 +1,6 @@
 import fs from 'fs';import assert from 'assert';
 const src=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8').split('/*core*/')[1].split('/*end*/')[0];
-const {frames,reply,bits,decode,codes,Elm,simReply,simCar,simPast,Analiz,newTrip,turbo,ozet,clean,merge}=new Function(src+';return {frames,reply,bits,decode,codes,Elm,simReply,simCar,simPast,Analiz,newTrip,turbo,ozet,clean,merge}')();
+const {frames,reply,bits,decode,codes,Elm,simReply,simCar,simPast,Analiz,newTrip,turbo,ozet,clean,merge,yakit,csvRows}=new Function(src+';return {frames,reply,bits,decode,codes,Elm,simReply,simCar,simPast,Analiz,newTrip,turbo,ozet,clean,merge,yakit,csvRows}')();
 const eq=assert.deepStrictEqual;
 eq(reply('SEARCHING...\r7E8064100BE3FA813\r7E9064100980C0001',0).map(x=>x[0]),['7E8','7E9']); // iki beyin
 eq(decode(0x0C,reply('18DAF11004410C1AF8',0x0C)[0][1]),1726);
@@ -34,4 +34,18 @@ assert(turbo([...past,demo.T]).diff>5);eq(turbo([]),null);eq(turbo([demo.T]).dif
 eq(clean(JSON.parse(JSON.stringify([...past,demo.T]))),[...past,demo.T].sort((a,b)=>a.id-b.id)); // kaydet-yükle kayıpsız
 eq(clean([{id:'<img>',end:1},null,5]),[]);eq(clean([{id:1,end:2,b:{'<b>':[1,2]},pulls:[{t:1,k:0,sec:1}]}])[0].b,{});
 eq(merge([{id:1,end:5}],[{id:1,end:3},{id:2,end:2}]).map(x=>x.end),[5,2]);
+// --- yakıt düzeltmesi, boşluk, boşta gaz
+const F=(sec,rpm,stft,ltft,T,ex={})=>{const s=T.end>T.id?T.end+600:T.id,a=new Analiz(T,[]);for(let t=0;t<sec*1000;t+=600){const m={0x0D:0,0x0C:rpm,4:2,0x49:20,5:94,6:stft,7:ltft,0x1F:1500,3:2,...ex};a.add(s+t,p=>m[p]??null)}return T};
+const kacak=newTrip(1e12);F(30,752,-2.3,24.2,kacak);F(30,2500,0,-3.1,kacak);F(30,752,-2.3,24.2,kacak);
+assert(Math.abs(yakit(kacak).r-21.9)<.01&&Math.abs(yakit(kacak).y+3.1)<.01);
+const oz=ozet(kacak,null);assert(oz.izle.some(x=>x.includes('hava kaçağı')));assert(!oz.izle.some(x=>x.startsWith('Uzun vadeli')));assert(!oz.ok.some(x=>x.includes('Kavrama')));
+eq(F(30,2500,0,0,newTrip(1e12),{3:4}).y.y[1],0); // açık çevrim sayılmaz
+eq(clean(JSON.parse(JSON.stringify([kacak])))[0],kacak);
+const eski=JSON.parse(JSON.stringify(kacak));delete eski.y;delete eski.gap;eq(clean([eski])[0].y,{r:[0,0],y:[0,0]}); // eski kayıt açılır
+const bos=drive(30,t=>({v:0,r:t%10<1?3486:752,ped:t%10<1?35:20,load:t%10<1?45:2}));eq(bos.T.heat,0); // boşta kısa gaz ısıtmaz
+assert(drive(15,t=>t<1?{v:0,r:800,ped:15,load:20}:{v:0,r:1800,ped:35,load:60}).T.heat>20); // yokuşta v=0 gazla tutma hâlâ sayılır
+const ara=new Analiz(newTrip(1e12),[]);for(const t of [0,600,1200,301200,301800])ara.add(1e12+t,p=>({0x0D:50,0x0C:2000})[p]??null);
+eq(ara.T.gap,300);assert(Math.abs(ara.T.sec-1.8)<.01&&ara.T.km<.03);
+eq(decode(0x44,[0,1]),null);eq(decode(0x34,[0x80,0,0x80,0]),1);
+eq(csvRows([[1000,5,94],[9000,5,95]])[0].split('\n')[1],'1000;;BOŞLUK;8.0;sn');
 console.log('tamam');
