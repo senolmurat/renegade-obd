@@ -44,6 +44,7 @@ ul{margin:0;padding-left:20px}li{margin:4px 0}
 .pull{display:grid;grid-template-columns:92px minmax(0,1fr) 64px;gap:10px;align-items:center;padding:4px 0}
 .pull i{height:16px;background:var(--field);border-radius:3px;display:block}
 .pull b{text-align:right;font-variant-numeric:tabular-nums}
+.opts{display:flex;flex-wrap:wrap;gap:0 28px}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}
 .check input{width:22px;min-height:22px;margin:0;accent-color:#fff}
 main section{padding:20px 0;border-bottom:1px solid var(--line)}
@@ -60,7 +61,8 @@ input{font:16px Saira,system-ui,sans-serif;width:100%;max-width:440px;min-height
 <header><div class="wrap">
   <div class="top"><h1>Renegade OBD</h1>
     <div class="btns"><button class="main" id="connect">Araca bağlan</button><button id="demo">Simülasyon</button><button id="stop" disabled>Durdur</button></div></div>
-  <label class="check" for="sound"><input type="checkbox" id="sound" checked>Kavrama ısınınca sesli uyar</label>
+  <div class="opts"><label class="check" for="sound"><input type="checkbox" id="sound" checked>Kavrama ısınınca sesli uyar</label>
+  <label class="check" for="auto"><input type="checkbox" id="auto" checked>Kendiliğinden bağlan</label></div>
   <p id="status" role="status">Adaptörü tak, kontağı aç ve “Araca bağlan”a dokun.</p>
   <div class="dash">
     <svg id="tach" viewBox="0 0 400 310" role="img" aria-label="Devir ve hız göstergesi"></svg>
@@ -323,7 +325,7 @@ const NAME={'7E8':'Motor','18DAF110':'Motor','7E9':'Şanzıman (standart adres)'
 const fmt=(p,v)=>v==null?'–':v.toFixed(PID[p][2]).replace('.',',');
 
 function tach(){
-  const rpm=S.on?S.vals[0x0C]:null,spd=S.on?S.vals[0x0D]:null,pt=(v,r)=>{const a=(-210+v/7000*240)*Math.PI/180;return [200+r*Math.cos(a),190+r*Math.sin(a)]};
+  const rpm=S.live?S.vals[0x0C]:null,spd=S.live?S.vals[0x0D]:null,pt=(v,r)=>{const a=(-210+v/7000*240)*Math.PI/180;return [200+r*Math.cos(a),190+r*Math.sin(a)]};
   let s='<circle cx="200" cy="190" r="170" fill="var(--deep)"/>';
   for(let v=0;v<=7000;v+=250){const big=v%1000===0,[a,b]=pt(v,160),[c,d]=pt(v,big?138:150);s+=`<path d="M${a} ${b}L${c} ${d}" stroke="${v>=6000?'#ffb199':'#fff'}" stroke-width="${big?5:2}"/>`;if(big){const[x,y]=pt(v,118);s+=`<text x="${x}" y="${y+8}" text-anchor="middle" font-size="22" font-weight="600">${v/1000}</text>`}}
   const[x,y]=pt(Math.min(7000,rpm||0),146),[q,z]=pt(Math.min(7000,rpm||0),84);
@@ -331,13 +333,13 @@ function tach(){
   $('tach').innerHTML=`<g fill="#fff">${s}</g>`;
 }
 function draw(){
-  tach();const v=S.on?S.vals:{};
+  tach();const v=S.live?S.vals:{};
   $('n-cool').textContent=fmt(5,v[5]);$('n-thr').textContent=fmt(0x11,v[0x11]);
-  $('n-volt').textContent=v[0x42]!=null?fmt(0x42,v[0x42]):(S.on&&S.volt)||'–';
+  $('n-volt').textContent=v[0x42]!=null?fmt(0x42,v[0x42]):(S.live&&S.volt)||'–';
   // Atmosfer basıncı gelmezse turbo değeri uydurulmaz.
   $('n-boost').textContent=v[0x0B]!=null&&v[0x33]!=null?((v[0x0B]-v[0x33])/100).toFixed(2).replace('.',','):'–';
   for(const p in v){const e=$('p'+p);if(e)e.textContent=fmt(p,v[p])+' '+PID[p][1]}
-  const live=S.on&&A&&A.t!=null,h=live&&!A.why?A.pct():null;
+  const live=S.live&&A&&A.t!=null,h=live&&!A.why?A.pct():null;
   $('clutch').className=live?'l'+A.lvl:'';$('c-pct').textContent=h==null?'–':'%'+say1(h);$('c-bar').style.width=(h||0)+'%';
   const msg=live?A.advice():'Bağlanınca hesaplanır.';if($('c-msg').textContent!==msg)$('c-msg').textContent=msg;
   if(S.rate!=null)$('scan').textContent=`${all().length} veri destekleniyor, saniyede ${S.rate.toFixed(1).replace('.',',')} değer okunuyor.`+(S.mode==='simülasyon'?' (simülasyon)':'');
@@ -348,7 +350,7 @@ function list(){
   $('pids').innerHTML=Object.entries(S.ecus).map(([id,ps])=>`<h3>${NAME[id]||'Kontrol ünitesi'} <span class="soft">${id}</span></h3><div class="cols">`+ps.map(p=>{const first=!seen.has(p);seen.add(p);return `<div class="row"><span>${PID[p]?PID[p][0]:'Tanımsız veri'} <span class="soft">01${hex(p)}</span></span><b ${first&&PID[p]?`id="p${p}"`:''}>–</b></div>`}).join('')+'</div>').join('');
 }
 function report(){
-  return JSON.stringify({kaynak:S.mode,tarih:new Date().toLocaleString('tr-TR'),tarayici:navigator.userAgent,adaptor:S.adapter,baglanti:S.link,protokol:S.protocol,
+  return JSON.stringify({kaynak:S.mode,tarih:new Date().toLocaleString('tr-TR'),tarayici:navigator.userAgent,adaptor:S.adapter,baglanti:S.link,adaptorHatirlama:canRemember,paylasim:!!navigator.canShare,ekranKilidi:!!navigator.wakeLock,protokol:S.protocol,
     destek:Object.fromEntries(Object.entries(S.ecus).map(([k,v])=>[k,v.map(p=>'01'+hex(p))])),degerSn:S.rate&&+S.rate.toFixed(1),hatali:S.errors,
     son:Object.fromEntries(Object.entries(S.vals).map(([p,v])=>[PID[p][0],+v.toFixed(2)])),arizaKodlari:S.dtc,yolculuk:A&&{...A.T,ozet:ozet(A.T,turbo(trips()))},kayitSayisi:S.rec.length,hamKayit:S.hamOk==null?'henüz yok':S.hamOk?S.sent+' okuma saklandı':'saklanamadı',ham:[...new Set([...S.raw.slice(0,30),...S.raw.slice(-30)])]},null,1);
 }
@@ -356,12 +358,13 @@ function ui(on){$('stop').disabled=!on;$('readdtc').disabled=!on;$('connect').di
 
 async function query(p){
   const raw=await elm.send('01'+hex(p)),r=reply(raw,p);
-  if(!r.length){S.errors++;return}
+  if(!r.length){S.errors++;return false}
   const own=r.find(([id])=>S.ecus[id]&&S.ecus[id].includes(p))||r[0],v=decode(p,own[1]);
   if(v!=null){S.vals[p]=v;S.at[p]=Date.now();S.rec.push([Date.now(),p,v])}
+  return true;
 }
 async function session(token){
-  say('Adaptör hazırlanıyor…');
+  say('Adaptör hazırlanıyor…');S.ecus={};
   await elm.send('ATZ',5000).catch(()=>{});await wait(300);
   S.adapter=(S.adapter+' '+(await elm.send('ATI'))).trim();
   for(const c of ['ATE0','ATL0','ATS0','ATH1','ATSP0'])await elm.send(c);
@@ -377,13 +380,16 @@ async function session(token){
     if(!more)break;
   }
   beginTrip();list();const known=all().filter(p=>PID[p]),fast=known.filter(p=>[0x0C,0x0D,0x0B,4,known.includes(0x49)?0x49:0x11].includes(p)),trims=known.filter(p=>[3,6,7].includes(p)),slow=known.filter(p=>!fast.includes(p)&&!trims.includes(p));
-  if(!known.length)throw new Error('Araç yanıt verdi ama tanıdığımız bir canlı veri listelemedi. Raporu gönder.');
+  if(!known.length)throw kesin('Araç yanıt verdi ama tanıdığımız bir canlı veri listelemedi. Raporu gönder.');
   say(S.mode==='simülasyon'?(canBle?'Simülasyon çalışıyor. Değerler örnektir.':'Simülasyon çalışıyor, değerler örnektir. '+why):'Araca bağlı. Canlı veri okunuyor.');
-  let i=0,j=0,n=0,t=performance.now(),miss=0;
+  S.live=true;
+  let i=0,j=0,n=0,t=performance.now(),miss=0,bos=0;
   while(token===run){
     for(const p of [...fast,...(trims.length?[trims[j++%trims.length]]:[]),...(slow.length?[slow[i++%slow.length]]:[])]){
       if(token!==run)return;
-      try{await query(p);miss=0;n++}catch(e){S.errors++;if(token===run&&(elm.dead||++miss>5))throw new Error('Adaptörden yanıt gelmiyor. Yeniden bağlan.')}
+      let ok=false;
+      try{ok=await query(p);miss=0;n++}catch(e){S.errors++;if(token===run&&(elm.dead||++miss>5))throw new Error('Bağlantı koptu.')}
+      if(ok){bos=0;since=Date.now()}else if(++bos>=20&&token===run)throw new Error('Araç yanıt vermiyor, kontak kapalı olabilir.')
     }
     const now=performance.now();if(now-t>2000){S.rate=n*1000/(now-t);n=0;t=now}
     // Eski değerle hesap yapma: hızlı veriler 3, yakıt düzeltmesi 5, yavaşlar 30 sn geçerli
@@ -421,6 +427,7 @@ function put(list){try{localStorage.setItem(KEY,JSON.stringify({v:1,trips:list})
 function save(){if(A&&S.mode==='araç'&&A.T.sec>=30)put(merge(stored(),[A.T]))}
 const trips=()=>A?merge(A.past,[A.T]):stored();
 function beginTrip(){
+  if(A&&S.mode==='araç'&&Date.now()-A.T.end<600e3)return; // yeniden bağlanınca aynı yolculuk sürer
   const now=Date.now(),past=S.mode==='simülasyon'?simPast(now):stored(),l=past[past.length-1];
   // Kısa kopmada aynı yolculuk sürer
   A=new Analiz(S.mode==='araç'&&l&&now-l.end<600e3&&now>=l.end?l:newTrip(now),past);saved=now;
@@ -443,36 +450,63 @@ function panels(){
   else{const list=tb.same.slice(-8),mx=Math.max(...list.map(p=>p.sec));
     $('turbo').innerHTML=`<p class="big">${tb.diff==null?`${tb.n}/6 ölçüm toplandı, karşılaştırma için biraz daha gerekiyor.`:tb.diff>10?`Hızlanman ilk ölçümlere göre %${say1(tb.diff)} yavaş.`:tb.diff<-10?`Hızlanman ilk ölçümlere göre %${say1(-tb.diff)} hızlı.`:'Hızlanman ilk ölçümlerle uyumlu.'}${ex}</p><p>Son hızlanmanla aynı vites: yaklaşık ${say1(3000/tb.last.k)}–${say1(4500/tb.last.k)} km/sa.${tb.last.b!=null?` Son en yüksek basınç ${say1(tb.last.b,2)} bar.`:''}</p>`+list.map(p=>`<div class="pull"><span>${new Date(p.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span><i style="width:${p.sec/mx*100}%"></i><b>${say1(p.sec,1)} sn</b></div>`).join('')}
 }
+// Kopunca ya da kontak kapalıyken 10 dk boyunca yeniden dener; sonra durur ki park halinde akü ve araç hattı boşuna meşgul olmasın.
+const RETRY=600e3,kesin=m=>Object.assign(new Error(m),{kesin:true});
+let since=0,want=false,opened=false;
+const later=(p,ms,m)=>{let t;return Promise.race([p,new Promise((_,no)=>{t=setTimeout(()=>no(new Error(m)),ms)})]).finally(()=>clearTimeout(t))};
+function unlink(){if(elm)elm.close();if(device)try{device.gatt.disconnect()}catch(e){}}
 async function start(mode,open){
-  const token=++run;S=fresh(mode);S.on=true;A=null;ui(true);list();draw();panels();
-  try{
-    await open(token);if(token!==run)return;
-    awake();
-    await session(token);
-  }catch(e){if(token===run)say(e.name==='NotFoundError'?'Adaptör seçilmedi. Listede yoksa adaptörü çıkarıp tak ve ona bağlı diğer uygulamaları kapat.':e.name==='SecurityError'?why:'Olmadı: '+e.message)}
-  finally{if(token===run)stop()}
+  const token=++run;S=fresh(mode);S.on=true;A=null;since=Date.now();ui(true);list();draw();panels();
+  for(let n=0;;n++){
+    try{await open(token,n);if(token!==run)return;awake();await session(token);return}
+    catch(e){
+      if(token!==run)return;
+      log('bağlantı',e.message);
+      const msg=e.name==='NotFoundError'?'Adaptör seçilmedi. Listede yoksa adaptörü çıkarıp tak ve ona bağlı diğer uygulamaları kapat.':e.name==='SecurityError'?why:'Olmadı: '+e.message;
+      if(mode!=='araç'||!opened||e.kesin||!$('auto').checked){say(msg);break}
+      if(Date.now()-since>RETRY){say(msg+' 10 dakika denendi, durduruldu. Sayfaya dönünce ya da “Araca bağlan”a dokununca yeniden denenir.');break}
+      unlink();S.live=false;draw();save();flush();
+      say(msg+' Kendiliğinden yeniden bağlanılıyor…');
+      await wait(Math.min(15000,2000*2**Math.min(n,3)));if(token!==run)return;
+    }
+  }
+  stop();
 }
 // Sistem ekran kilidini sayfa gizlenince bırakır; geri dönünce yeniden al
 let lock=null;
-async function awake(){if(!navigator.wakeLock||!S.on||(lock&&!lock.released))return;const l=await navigator.wakeLock.request('screen').catch(()=>null);if(!l)return;if(S.on)lock=l;else l.release().catch(()=>{})}
-function sleepy(){if(lock)lock.release().catch(()=>{});lock=null}
-function stop(){run++;if(elm)elm.close();if(device&&device.gatt.connected)device.gatt.disconnect();S.on=false;sleepy();save();flush();ui(false);draw();if(A)panels()}
+const dim=on=>{const b=navigator.bluetooth;if(!navigator.wakeLock&&b&&b.setScreenDimEnabled)try{b.setScreenDimEnabled(on)}catch(e){}};
+async function awake(){if(S.on)dim(false);if(!navigator.wakeLock||!S.on||(lock&&!lock.released))return;const l=await navigator.wakeLock.request('screen').catch(()=>null);if(!l)return;if(S.on)lock=l;else l.release().catch(()=>{})}
+function sleepy(){dim(true);if(lock)lock.release().catch(()=>{});lock=null}
+function stop(){run++;unlink();S.on=S.live=false;sleepy();save();flush();ui(false);draw();if(A)panels()}
 
 const why=framed?'Claude içindeki sayfalar Bluetooth’a erişemiyor; araca bağlanmak için sayfanın kendi HTTPS adresinden açılması gerekiyor.':'Bu tarayıcı Web Bluetooth desteklemiyor. Android’de güncel Chrome, iPhone’da Bluefy kullan.';
-async function openBle(){
+// İlk seçim dokunuş ister; seçilen adaptör sonra sorulmadan yeniden kullanılır.
+async function openBle(token,n){
+  if(!n){opened=false;device=null;await pick(token);if(token!==run)return}
+  await attach(token);
+}
+async function openKnown(token){opened=true;await attach(token)}
+async function pick(token){
   const extra=$('uuid').value.trim().toLowerCase(),opt=[...SERVICES];
-  if(extra){if(!/^([0-9a-f]{4}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.test(extra))throw new Error('Servis UUID’si geçerli değil.');opt.unshift(extra.length===4?full(extra):extra)}
+  if(extra){if(!/^([0-9a-f]{4}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.test(extra))throw kesin('Servis UUID’si geçerli değil.');opt.unshift(extra.length===4?full(extra):extra)}
   say('Listeden adaptörünü seç…');
   const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:opt});
-  device=dev;S.adapter=dev.name||'(adsız)';say('Bağlanıyor…');
-  const token=run,server=await dev.gatt.connect();
-  const services=await server.getPrimaryServices().catch(()=>[]),pairs=[];
+  if(token!==run)return;
+  device=dev;opened=true;keep(CIHAZ,dev.id);
+}
+async function attach(token){
+  const dev=device;S.adapter=dev.name||'(adsız)';say('Bağlanıyor…');
+  await near(dev);if(token!==run)return;
+  const server=await later(dev.gatt.connect(),30000,'Adaptöre ulaşılamadı.');
+  if(token!==run){if(!S.on)unlink();return}
+  dev.eski=false;
+  const services=await server.getPrimaryServices().catch(e=>{if(!dev.gatt.connected)throw e;return []}),pairs=[];
   for(const s of services){
     const cs=await s.getCharacteristics().catch(()=>[]);
     for(const n of cs)if(n.properties.notify||n.properties.indicate)for(const o of cs)if(o.properties.write||o.properties.writeWithoutResponse)pairs.push([s,n,o]);
   }
   log('servisler',services.map(s=>s.uuid).join(', ')||'tanınan servis yok');
-  if(!pairs.length)throw new Error('Adaptör BLE ile bağlandı ama veri servisi tanınmadı. Sayfanın altından servis UUID’sini gir.');
+  if(!pairs.length)throw kesin('Adaptör BLE ile bağlandı ama veri servisi tanınmadı. Sayfanın altından servis UUID’sini gir.');
   for(const[s,n,o]of pairs){
     if(token!==run)return;
     const dec=new TextDecoder(),e=new Elm(async str=>{const b=new TextEncoder().encode(str);for(let i=0;i<b.length;i+=20){const c=b.slice(i,i+20);if(!o.writeValueWithResponse)await o.writeValue(c);else if(o.properties.writeWithoutResponse)await o.writeValueWithoutResponse(c);else await o.writeValueWithResponse(c)}},log);
@@ -484,12 +518,30 @@ async function openBle(){
   }
   throw new Error('Adaptör bağlandı ama komutlara yanıt vermedi. Raporu kopyalayıp gönder.');
 }
+// Chrome, hatırlanan adaptöre bağlanmadan önce onun yayınını duymak ister.
+async function near(dev){
+  if(!dev.eski||!dev.watchAdvertisements)return;
+  const c=new AbortController();
+  try{await later(new Promise((ok,no)=>{dev.addEventListener('advertisementreceived',ok,{once:true});dev.watchAdvertisements({signal:c.signal}).catch(no)}),8000,'')}catch(e){/* duyulmadıysa yine de bağlanmayı dene */}finally{c.abort()}
+}
+const CIHAZ='renegade-obd-cihaz',OTO='renegade-obd-oto';
+const keep=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},recall=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const canRemember=canBle&&!!navigator.bluetooth.getDevices;
+// Sayfa açılınca: tarayıcı daha önce izin verilen adaptörü hatırlıyorsa dokunmadan bağlan.
+async function remembered(){
+  const id=recall(CIHAZ);if(!canRemember||!id||!$('auto').checked)return;
+  const d=(await navigator.bluetooth.getDevices().catch(()=>[])).find(x=>x.id===id);
+  if(d&&!S.on&&!opened){d.eski=true;device=d;want=true;start('araç',openKnown)}
+}
 async function openSim(){const t0=Date.now(),e=new Elm(async s=>{setTimeout(()=>e.feed(simReply(s.trim(),(Date.now()-t0)/1000)+'\r\r>'),45)},log);elm=e;S.adapter='Simülasyon'}
 
 const sound=()=>{try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}};
-$('connect').onclick=()=>{sound();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});start('araç',openBle)};
-$('demo').onclick=()=>{sound();start('simülasyon',openSim)};
-addEventListener('pagehide',()=>{save();flush()});document.addEventListener('visibilitychange',()=>{if(document.hidden){save();flush()}else awake()});
+addEventListener('pointerdown',sound,{once:true});
+$('connect').onclick=()=>{sound();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});want=true;start('araç',openBle)};
+$('demo').onclick=()=>{want=false;sound();start('simülasyon',openSim)};
+addEventListener('pagehide',()=>{save();flush()});document.addEventListener('visibilitychange',()=>{if(document.hidden){save();flush();return}
+  since=Date.now();awake();if(want&&!S.on&&opened&&device&&$('auto').checked)start('araç',openKnown)});
+$('auto').checked=recall(OTO)!=='0';$('auto').onchange=()=>keep(OTO,$('auto').checked?'1':'0');
 $('backup').hidden=framed;
 $('backup').onclick=()=>{save();const a=stored();if(!a.length){$('store').textContent='Yedeklenecek yolculuk yok.';return}
   const u=URL.createObjectURL(new Blob([JSON.stringify({v:1,trips:a})],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='renegade-obd-yedek.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),9999);$('store').textContent=a.length+' yolculuk yedeklendi.'};
@@ -497,7 +549,7 @@ $('restore').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const a=clean(JSON.parse(await f.text()).trips);if(!a.length)throw 0;if(put(merge(stored(),a)))$('store').textContent=a.length+' yolculuk yüklendi, var olanlarla birleştirildi.';if(!S.on){A=null;panels()}}
   catch(x){$('store').textContent='Bu dosya geçerli bir yedek değil. Kayıtların değişmedi.'}};
-$('stop').onclick=()=>{stop();say('Durduruldu. Raporu kopyalayabilirsin.')};
+$('stop').onclick=()=>{want=false;stop();say('Durduruldu. Raporu kopyalayabilirsin.')};
 $('readdtc').onclick=async()=>{
   try{const r=frames(await elm.send('03',6000)).filter(([,d])=>d[0]===0x43);
     if(!r.length){$('dtc').textContent='Araç kod isteğine anlaşılır bir yanıt vermedi.';return}
@@ -510,19 +562,21 @@ $('report').parentElement.ontoggle=()=>{$('report').textContent=report()};
 $('csv').hidden=framed;
 const HEAD='zaman_ms;pid;ad;deger;birim\n';
 // Telefonda paylaşım menüsü açılır; yoksa dosya olarak iner.
-async function give(parts,name,type){
-  const f=new File(parts,name,{type});
-  if(navigator.maxTouchPoints>1&&navigator.canShare&&navigator.canShare({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}
-  const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),9999)}
-$('csv').onclick=()=>give([HEAD,csvRows(S.rec)[0]],'renegade-obd-'+S.mode+'.csv','text/csv');
+let hazir=null;
+async function give(f){
+  hazir=null;
+  if(navigator.maxTouchPoints>1&&navigator.canShare&&navigator.canShare({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return;if(e.name==='NotAllowedError'){hazir=f;$('ham').textContent='Dosya hazır. Paylaşmak için aynı düğmeye bir kez daha dokun.';return}}
+  const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),9999)}
+$('csv').onclick=()=>give(new File([HEAD,csvRows(S.rec)[0]],'renegade-obd-'+S.mode+'.csv',{type:'text/csv'}));
 $('hamcsv').hidden=framed;
 $('hamcsv').onclick=async()=>{
+  if(hazir)return give(hazir);
   try{if(busy)await busy;await flush();const a=await done((await db()).transaction('parca').objectStore('parca').getAll(IDBKeyRange.lowerBound(Date.now()-7*86400e3)));
     if(!a.length){$('ham').textContent='Son 7 günde saklanmış ham kayıt yok.';return}
     const parts=[HEAD];let last=null,n=0;for(const c of a){const [o,l]=csvRows(c.r,last);parts.push(o);last=l;n+=c.r.length}
-    $('ham').textContent=n+' okuma hazırlandı.';await give(parts,'renegade-obd-son-7-gun.csv','text/csv')}
+    $('ham').textContent=n+' okuma hazırlandı.';await give(new File(parts,'renegade-obd-son-7-gun.csv',{type:'text/csv'}))}
   catch(e){$('ham').textContent='Ham kayıt okunamadı: '+e.message}};
 ui(false);draw();panels();
-if(!canBle){say(why);start('simülasyon',openSim)}
+if(!canBle){say(why);start('simülasyon',openSim)}else remembered();
 }
 </script></body></html>
