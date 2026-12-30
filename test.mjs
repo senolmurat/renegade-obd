@@ -63,4 +63,16 @@ const yok=T3(0,0,{6:null},600);assert(yok.R&&testBulgu(yok.R).includes('okunamad
 eq(cleanTests(JSON.parse(JSON.stringify([k1.R,{t:1},null]))),[k1.R]);eq(mergeTests([k1.R],[k1.R]).length,1);
 const mt=ustaMetni({...k1.R,kod:['P0171']},T3(2,1).R,true);assert(mt.startsWith('ÖRNEK VERİ')&&mt.includes('P0171')&&mt.includes('Önceki test')&&!/undefined|NaN|null/.test(mt));
 const P=new Analiz(newTrip(1e12),[]);P.park=true;for(let t=0;t<30000;t+=600)P.add(1e12+t,p=>({0x0D:0,0x0C:2500,4:60,0x49:30})[p]??null);eq(P.T.heat,0); // P'de test kavramayı ısıtmış sayılmaz
+// Renegade 1.4: rölanti yükü %2 bildirilir; ılımlı kalkışlar yine de sayılmalı
+const kalkis=lo=>t=>{const q=t%20;return q<5?{v:0,r:750,ped:20,load:lo}:q<7.5?{v:(q-5)*4,r:1400,ped:35,load:lo+16}:{v:30,r:1500,ped:28,load:lo+8}};
+const dusuk=drive(120,kalkis(2)),normal=drive(120,kalkis(20));
+assert(dusuk.T.hmax>1&&dusuk.T.hmax<40);assert(Math.abs(dusuk.T.hmax-normal.T.hmax)<.5);console.log('6 ılımlı kalkış %',dusuk.T.hmax.toFixed(1));
+eq(drive(60,()=>({v:0,r:750,ped:20,load:2})).T.heat,0);
+assert(Math.abs(drive(10,()=>({v:50,r:2000,ped:40,load:60,map:161})).T.bmax-.6)<.001);
+// termostat: yolda soğuyan motor uyarılır; normal, yeni çalışmış ve kısa sürüş uyarılmaz
+const yolda=(c,up=5900,sec=600)=>drive(sec,()=>({v:56,r:1884,ped:25,load:10}),{5:c,0x1F:up}).T,uy=T=>ozet(T,null).izle.some(x=>x.includes('Termostat'));
+const acik=yolda(59);assert(uy(acik)&&!ozet(acik,null).ok.some(x=>x.startsWith('Motor suyu')));eq(acik.smin,59);
+eq([yolda(90),yolda(59,300),yolda(59,5900,120)].map(uy),[false,false,false]);
+eq(acik.b['5|2|1'][0]/acik.b['5|2|1'][1],59);eq(acik.b['7|2|1'],undefined);
+eq(clean(JSON.parse(JSON.stringify([acik])))[0],acik);
 console.log('tamam');

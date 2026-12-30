@@ -166,12 +166,12 @@ const CAL={k1:143,nm:230,idle:20,full:150,cool:180,slip:250,long:8,warn:60,high:
 // metrik: [ad, birim, ondalık, en az anlamlı fark, mutlak alt, mutlak üst]
 const METRIC={5:['Motor suyu','°C',0,6,null,110],0x42:['Voltaj','V',1,.8,11.8,15.2],7:['Uzun vadeli yakıt düzeltmesi','%',1,6,-15,15],0x0F:['Emme havası','°C',0,12,null,null],0x5C:['Motor yağı','°C',0,10,null,130]};
 const BANDS=[[10,'0–10 km/sa'],[50,'10–50 km/sa'],[90,'50–90 km/sa'],[999,'90+ km/sa']];
-const newTrip=t=>({id:t,end:t,sec:0,km:0,idle:0,starts:0,vmax:0,rmax:0,cmax:null,heat:0,hmax:null,warn:0,slipMax:0,cold:0,gap:0,rest:null,crank:null,marks:[],y:{r:[0,0],y:[0,0]},b:{},f:{},pulls:[]});
+const newTrip=t=>({id:t,end:t,sec:0,km:0,idle:0,starts:0,vmax:0,rmax:0,cmax:null,heat:0,hmax:null,warn:0,slipMax:0,cold:0,gap:0,bmax:null,yol:0,soguk:0,smin:null,rest:null,crank:null,marks:[],y:{r:[0,0],y:[0,0]},b:{},f:{},pulls:[]});
 const mean=a=>a.reduce((x,y)=>x+y,0)/a.length,median=a=>{const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
 const GAP=5000;
 class Analiz{
   constructor(trip,past){
-    this.T=trip;this.past=past.filter(x=>x.id!==trip.id);this.t=null;this.v=0;this.slow=null;this.slip=0;this.off=0;this.lvl=0;this.pmin=null;this.run=[];this.next=0;this.cur={};this.why='';this.stopped=true;this.hold=0;this.z=null;this.zt=0;this.zn=0;this.vb=[];this.park=false}
+    this.T=trip;this.past=past.filter(x=>x.id!==trip.id);this.t=null;this.v=0;this.slow=null;this.slip=0;this.off=0;this.lvl=0;this.pmin=null;this.run=[];this.next=0;this.cur={};this.why='';this.stopped=true;this.hold=0;this.z=null;this.zt=0;this.zn=0;this.vb=[];this.park=false;this.lo=null}
   add(t,g){
     const T=this.T,v=g(0x0D),rpm=g(0x0C);if(v==null||rpm==null)return;
     if(rpm>=400&&this.vb.length)this.mars(t);
@@ -184,6 +184,8 @@ class Analiz{
     if(v<1)this.stopped=true;else if(v>3&&this.stopped){this.stopped=false;T.starts++}
     const cool=g(5);if(cool!=null){T.cmax=Math.max(T.cmax==null?-99:T.cmax,cool);if(cool<60&&rpm>3500)T.cold+=dt}
     this.slow+=(v-this.slow)*(1-Math.exp(-dt/30));
+    // Termostat: 15 dk çalışmış motorda, yol hızında su 75 °C altında kalmamalı
+    const up=g(0x1F);if(cool!=null&&(up==null?T.sec:up)>=900&&this.slow>30){T.yol+=dt;if(cool<75)T.soguk+=dt;T.smin=T.smin==null?cool:Math.min(T.smin,cool)}
     this.clutch(dt,v,rpm,g);this.pullStep(t,v,rpm,g);this.fuel(t,v,rpm,g);
     if(t>=this.next){this.next=t+5000;this.sample(g)}
     this.t=t;this.v=v;
@@ -211,7 +213,10 @@ class Analiz{
   clutch(dt,v,rpm,g){
     const T=this.T,ped=this.pedal(g),load=g(4),pc=g(0x62),ref=g(0x63);
     T.heat*=Math.exp(-dt/CAL.cool);
-    const nm=pc!=null&&ref!=null?Math.max(0,pc/100*ref):load!=null?Math.max(0,(load-CAL.idle)/100*CAL.nm):null;
+    // Rölanti yükünü aracın kendisinden öğren: bazı beyinler %20 yerine %2 bildirir, sabit eşik kalkışları yok sayar.
+    if(load!=null&&v<1&&rpm>400&&rpm<1100&&(ped==null||ped<=2))this.lo=this.lo==null?load:this.lo+(load-this.lo)*.05;
+    const base=this.lo==null?CAL.idle:Math.min(CAL.idle,this.lo);
+    const nm=pc!=null&&ref!=null?Math.max(0,pc/100*ref):load!=null?Math.max(0,(load-base)/100*CAL.nm):null;
     if(nm==null){this.why='Araç motor yükünü vermediği için hesaplanamıyor.';return}
     this.why='';
     // Dururken frende DDCT kavramayı ayırır; yalnız ilerlerken ya da gaza basılınca kaydırma sayılır.
@@ -235,6 +240,7 @@ class Analiz{
     if(this.lvl===1)return 'Isınıyor. Öndeki araçla mesafe bırak, sürünmek yerine tek seferde ilerle.';
     return 'Normal.'}
   pullStep(t,v,rpm,g){
+    const mp=g(0x0B),at0=g(0x33);if(mp!=null&&at0!=null)this.T.bmax=Math.max(this.T.bmax==null?-9:this.T.bmax,(mp-at0)/100);
     const ped=this.pedal(g),k=v>10?rpm/v:0,R=this.run,l=R[R.length-1];
     if(ped==null||ped<45||!k||(l&&(t-l.t>1500||rpm<l.r-60||Math.abs(k/R[0].k-1)>.08)))this.run=[];
     if(ped==null||ped<45||!k)return;
@@ -247,10 +253,10 @@ class Analiz{
     this.run=[];
   }
   sample(g){
-    const c=g(5),up=g(0x1F);if(c==null||c<70||(up==null?this.T.sec:up)<600)return;
+    const c=g(5),up=g(0x1F);const ut=up==null?this.T.sec:up;if(c==null||ut<600||(c<70&&ut<900))return;
     const amb=g(0x46),band=BANDS.findIndex(b=>this.slow<b[0]),cond=band+'|'+(amb==null?'x':Math.floor(amb/10));
     for(const m in METRIC){
-      const x=g(+m);if(x==null||(+m===7&&this.v<1&&g(0x0C)>1100))continue; // boşta gaz, rölanti ortalamasını bozmasın
+      const x=g(+m);if(x==null||(c<70&&+m!==5)||(+m===7&&this.v<1&&g(0x0C)>1100))continue; // boşta gaz, rölanti ortalamasını bozmasın
       const key=m+'|'+cond,b=this.T.b[key]=this.T.b[key]||[0,0];b[0]+=x;b[1]++;
       const o=this.cur[m],now=o&&o.key===key?o.now+(x-o.now)*.3:x;
       const [, , ,tol,lo,hi]=METRIC[m],past=this.past.map(p=>p.b[key]).filter(q=>q&&q[1]>=CAL.minN).map(q=>q[0]/q[1]);
@@ -271,6 +277,7 @@ function turbo(trips){
   const old=median(same.slice(0,Math.min(5,n-3)).map(p=>p.sec)),now=median(same.slice(-3).map(p=>p.sec));
   return {n,same,last,old,now,diff:(now/old-1)*100};
 }
+const termostat=T=>T.yol>=300&&T.soguk/T.yol>=.3;
 const yakit=T=>{const f=a=>a[1]>=5?a[0]/a[1]:null;return {r:f(T.y.r),y:f(T.y.y)}};
 const say1=(x,n=0)=>x.toFixed(n).replace('.',',');
 function ozet(T,tb){
@@ -285,7 +292,8 @@ function ozet(T,tb){
   if(T.crank!=null){if(T.crank<9.6)izle.push(`Marşta voltaj ${say1(T.crank,1)} V’a düştü. Tekrarlarsa aküyü test ettir.`);else ok.push(`Marşta görülen en düşük voltaj ${say1(T.crank,1)} V.`)}
   for(const m in METRIC){const [ad,br,n]=METRIC[m],f=T.f[m];
     if(f&&(+m!==7||trimOk))izle.push(`${ad} ${f[2]==='high'?'yüksek':'düşük'}: ${say1(f[0],n)} ${br}`+(f[1]!=null?`, benzer koşulda normalin ${say1(f[1],n)} ${br}.`:' (genel sınır).'))}
-  if(!T.f[5]&&T.cmax!=null&&T.cmax<=110)ok.push(`Motor suyu en çok ${say1(T.cmax)} °C oldu.`);
+  const tm=termostat(T);if(tm)izle.push(`Isınmış motor yolda soğuyor: sürüşün %${say1(T.soguk/T.yol*100)} kadarında su 75 °C altında, en düşük ${say1(T.smin)} °C. Termostat açık kalmış olabilir; antifriz seviyesine yalnız soğuk motorda bak.`);
+  if(!tm&&!T.f[5]&&T.cmax!=null&&T.cmax<=110)ok.push(`Motor suyu en çok ${say1(T.cmax)} °C oldu.`);
   if(T.cold>=3)izle.push(`Motor soğukken ${say1(T.cold)} sn 3500 devrin üstüne çıktın. Isınana kadar düşük devir daha iyi.`);
   if(tb&&tb.diff!=null&&T.pulls.length){if(tb.diff>10)izle.push(`Hızlanma eskisine göre %${say1(tb.diff)} yavaş. Birkaç ölçümde sürerse turbo hattını ve bujileri kontrol ettir.`);else ok.push('Turbo hızlanması önceki ölçümlerle uyumlu.')}
   return {ok,izle};
@@ -599,9 +607,10 @@ function panels(){
   $('past').innerHTML=past.map(T=>{const o=ozet(T,null);return `<div class="row"><span>${new Date(T.id).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})}: ${line(T)}${o.izle.length?' Takip: '+o.izle.join(' '):''}</span></div>`}).join('')||'<p class="soft">Kayıtlı yolculuk yok.</p>';
   const c=A?A.cur:{},w={learn:'öğreniliyor',ok:'normal',high:'yüksek',low:'düşük'};
   $('norm').innerHTML=Object.keys(c).map(m=>{const q=c[m],M=METRIC[m];return `<div class="row"><span>${M[0]} <span class="soft">${BANDS[q.band][1]} · ${q.normal!=null?`genelde ${say1(q.normal,M[2])} ${M[1]}`:`${q.trips}/${CAL.ref} yolculuk`}</span></span><b>${say1(q.now,M[2])} ${M[1]}, ${w[q.state]}</b></div>`}).join('')||'<p>Motor ısındıktan ve en az 10 dakika çalıştıktan sonra karşılaştırma başlar.</p>';
-  if(!tb)$('turbo').innerHTML='<p>Henüz ölçüm yok.</p>';
+  const bm=A&&A.T.bmax!=null?`<p>Bu yolculukta en yüksek turbo basıncı <b>${say1(Math.max(0,A.T.bmax),2)} bar</b>, en yüksek devir <b>${say1(A.T.rmax)}</b>.</p>`:'';
+  if(!tb)$('turbo').innerHTML=bm+'<p>Süre ölçümü henüz yok. Sıcak motorda, aynı viteste gaza belirgin basılı 3000’den 4500 devire çıkılınca oluşur.</p>';
   else{const list=tb.same.slice(-8),mx=Math.max(...list.map(p=>p.sec));
-    $('turbo').innerHTML=`<p class="big">${tb.diff==null?`${tb.n}/6 ölçüm toplandı, karşılaştırma için biraz daha gerekiyor.`:tb.diff>10?`Hızlanman ilk ölçümlere göre %${say1(tb.diff)} yavaş.`:tb.diff<-10?`Hızlanman ilk ölçümlere göre %${say1(-tb.diff)} hızlı.`:'Hızlanman ilk ölçümlerle uyumlu.'}${ex}</p><p>Son hızlanmanla aynı vites: yaklaşık ${say1(3000/tb.last.k)}–${say1(4500/tb.last.k)} km/sa.${tb.last.b!=null?` Son en yüksek basınç ${say1(tb.last.b,2)} bar.`:''}</p>`+list.map(p=>`<div class="pull"><span>${new Date(p.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span><i style="width:${p.sec/mx*100}%"></i><b>${say1(p.sec,1)} sn</b></div>`).join('')}
+    $('turbo').innerHTML=bm+`<p class="big">${tb.diff==null?`${tb.n}/6 ölçüm toplandı, karşılaştırma için biraz daha gerekiyor.`:tb.diff>10?`Hızlanman ilk ölçümlere göre %${say1(tb.diff)} yavaş.`:tb.diff<-10?`Hızlanman ilk ölçümlere göre %${say1(-tb.diff)} hızlı.`:'Hızlanman ilk ölçümlerle uyumlu.'}${ex}</p><p>Son hızlanmanla aynı vites: yaklaşık ${say1(3000/tb.last.k)}–${say1(4500/tb.last.k)} km/sa.${tb.last.b!=null?` Son en yüksek basınç ${say1(tb.last.b,2)} bar.`:''}</p>`+list.map(p=>`<div class="pull"><span>${new Date(p.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span><i style="width:${p.sec/mx*100}%"></i><b>${say1(p.sec,1)} sn</b></div>`).join('')}
 }
 // Kopunca ya da kontak kapalıyken 10 dk boyunca yeniden dener; sonra durur ki park halinde akü ve araç hattı boşuna meşgul olmasın.
 const RETRY=600e3,kesin=m=>Object.assign(new Error(m),{kesin:true});
