@@ -6,9 +6,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700&display=swap">
 <style>
 /* light-dark() yok: sonradan takma ekranlarda Chrome eski olabilir */
-:root{color-scheme:light;--bg:#fff;--ink:#221a17;--soft:#675a54;--line:#ddd3ce;--field:#c93a14;--deep:#8c240a}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1c1513;--ink:#f8efeb;--soft:#bcaaa2;--line:#45352f;--field:#9c2c0e;--deep:#641a06}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#1c1513;--ink:#f8efeb;--soft:#bcaaa2;--line:#45352f;--field:#9c2c0e;--deep:#641a06}
+:root{color-scheme:light;--bg:#fff;--ink:#221a17;--soft:#675a54;--line:#ddd3ce;--field:#c93a14;--deep:#8c240a;--s1:#c93a14;--s2:#2a78d6}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1c1513;--ink:#f8efeb;--soft:#bcaaa2;--line:#45352f;--field:#9c2c0e;--deep:#641a06;--s1:#e0623c;--s2:#3987e5}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1c1513;--ink:#f8efeb;--soft:#bcaaa2;--line:#45352f;--field:#9c2c0e;--deep:#641a06;--s1:#e0623c;--s2:#3987e5}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Saira,"Roboto",system-ui,sans-serif;overflow-x:hidden}
 header,main{padding:20px max(4vw,16px)}
@@ -57,10 +57,23 @@ pre{overflow:auto;max-height:260px;font-size:13px;white-space:pre-wrap;overflow-
 summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}
 input{font:16px Saira,system-ui,sans-serif;width:100%;max-width:440px;min-height:44px;padding:8px 12px;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);display:block;margin-top:6px}
 @media(max-width:640px){.dash{grid-template-columns:minmax(0,1fr);gap:8px}h1{font-size:28px}}
+#mark{width:100%;margin-top:20px}
+#mark-msg{margin:8px 0 0;min-height:24px}
+.surus main,.surus h1,.surus .opts,.surus #connect,.surus #demo,.surus #stop{display:none}
+.surus header{min-height:100vh;padding-top:12px;padding-bottom:12px}
+.surus #tach{max-height:30vh}
+.surus .nums{gap:10px 20px}
+.surus #mark{margin-top:12px}
+.surus #mark{min-height:96px;font-size:28px;background:#fff;color:#8c240a;border-color:#fff}
+.key{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 4px}
+.key span::before{content:'';display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:8px}
+#trend{width:100%;max-width:720px;display:block}
+#trend text{fill:var(--soft);font-size:13px}
+.pre{white-space:pre-line}
 </style></head><body>
 <header><div class="wrap">
   <div class="top"><h1>Renegade OBD</h1>
-    <div class="btns"><button class="main" id="connect">Araca bağlan</button><button id="demo">Simülasyon</button><button id="stop" disabled>Durdur</button></div></div>
+    <div class="btns"><button class="main" id="connect">Araca bağlan</button><button id="demo">Simülasyon</button><button id="stop" disabled>Durdur</button><button id="view" aria-pressed="false">Sürüş ekranı</button></div></div>
   <div class="opts"><label class="check" for="sound"><input type="checkbox" id="sound" checked>Kavrama ısınınca sesli uyar</label>
   <label class="check" for="auto"><input type="checkbox" id="auto" checked>Kendiliğinden bağlan</label></div>
   <p id="status" role="status">Adaptörü tak, kontağı aç ve “Araca bağlan”a dokun.</p>
@@ -71,10 +84,16 @@ input{font:16px Saira,system-ui,sans-serif;width:100%;max-width:440px;min-height
       <div><b id="n-thr">–</b>Gaz kelebeği, %</div><div><b id="n-volt">–</b>Voltaj, V</div>
       <div id="clutch"><div class="h"><span>Kavrama ısı yükü (tahmin)</span><b id="c-pct">–</b></div><div class="bar"><i id="c-bar"></i></div><p id="c-msg" role="status">Bağlanınca hesaplanır.</p></div>
     </div></div>
+  <button id="mark" disabled>Anı işaretle</button><p id="mark-msg" role="status"></p>
 </div></header>
 <main><div class="wrap">
   <section><h2>Bu yolculuk</h2><div id="trip"><p class="soft">Yolculuk başlayınca özet burada oluşur.</p></div>
     <details><summary>Önceki yolculuklar</summary><div id="past"></div></details></section>
+  <section><h2>Usta raporu</h2><p class="soft">Rölanti ve 2500 devir testini adım adım yaptırır, yaklaşık 2 dakika sürer. Açık havada, vites P’de ve el freni çekiliyken yap. Klima ve farlar kapalı olsun. Tamirden sonra tekrarlarsan iki sonucu karşılaştırır.</p>
+    <p class="big" id="t-msg" role="status">Test için önce araca bağlan.</p><div class="btns"><button id="test" disabled>Testi başlat</button><button id="t-share" hidden>Raporu paylaş</button></div><p id="t-ok" role="status"></p><p class="pre" id="t-rapor"></p></section>
+  <section><h2>Zaman içinde</h2><h3>Yakıt düzeltmesi</h3><p class="soft">Her nokta bir yolculuk, kısa + uzun toplam. Kesik çizgiler genel ±%15 sınırı.</p><div id="egilim"></div>
+    <details><summary>Sayılarla göster</summary><div id="egilim-tablo"></div></details>
+    <h3>Akü</h3><p class="soft">Kontağı açıp motoru çalıştırmadan önce bağlanırsan ölçülür. Adaptör ölçümüdür, yaklaşıktır; marştaki en düşük anı kaçırabilir.</p><div id="aku"></div></section>
   <section><h2>Aracının kendi normali</h2><p class="soft">Isınmış motorda, benzer hız ve dış sıcaklıktaki önceki yolculuklarınla karşılaştırır. Her koşul için en az 3 yolculuk gerekir.</p><div id="norm"></div></section>
   <section><h2>Turbo sağlığı</h2><p class="soft">Gaza belirgin bastığın hızlanmalarda, aynı viteste 3000’den 4500 devire çıkış süresini kendiliğinden ölçer. Yokuş, yük ve hava sıcaklığı sonucu etkiler. Ölçüm için hız sınırını aşma.</p><div id="turbo"></div></section>
   <section><h2>Geçmiş kayıtların</h2><p id="store">Yolculuklar yalnız bu cihazın tarayıcısında saklanır. Tarayıcı verisi silinirse kaybolur, arada bir yedek al. Ham okumalar 90 gün saklanır, yedeğe girmez.</p><p id="ham" role="status"></p>
@@ -147,14 +166,15 @@ const CAL={k1:143,nm:230,idle:20,full:150,cool:180,slip:250,long:8,warn:60,high:
 // metrik: [ad, birim, ondalık, en az anlamlı fark, mutlak alt, mutlak üst]
 const METRIC={5:['Motor suyu','°C',0,6,null,110],0x42:['Voltaj','V',1,.8,11.8,15.2],7:['Uzun vadeli yakıt düzeltmesi','%',1,6,-15,15],0x0F:['Emme havası','°C',0,12,null,null],0x5C:['Motor yağı','°C',0,10,null,130]};
 const BANDS=[[10,'0–10 km/sa'],[50,'10–50 km/sa'],[90,'50–90 km/sa'],[999,'90+ km/sa']];
-const newTrip=t=>({id:t,end:t,sec:0,km:0,idle:0,starts:0,vmax:0,rmax:0,cmax:null,heat:0,hmax:null,warn:0,slipMax:0,cold:0,gap:0,y:{r:[0,0],y:[0,0]},b:{},f:{},pulls:[]});
+const newTrip=t=>({id:t,end:t,sec:0,km:0,idle:0,starts:0,vmax:0,rmax:0,cmax:null,heat:0,hmax:null,warn:0,slipMax:0,cold:0,gap:0,rest:null,crank:null,marks:[],y:{r:[0,0],y:[0,0]},b:{},f:{},pulls:[]});
 const mean=a=>a.reduce((x,y)=>x+y,0)/a.length,median=a=>{const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
 const GAP=5000;
 class Analiz{
   constructor(trip,past){
-    this.T=trip;this.past=past.filter(x=>x.id!==trip.id);this.t=null;this.v=0;this.slow=null;this.slip=0;this.off=0;this.lvl=0;this.pmin=null;this.run=[];this.next=0;this.cur={};this.why='';this.stopped=true;this.hold=0;this.z=null;this.zt=0;this.zn=0}
+    this.T=trip;this.past=past.filter(x=>x.id!==trip.id);this.t=null;this.v=0;this.slow=null;this.slip=0;this.off=0;this.lvl=0;this.pmin=null;this.run=[];this.next=0;this.cur={};this.why='';this.stopped=true;this.hold=0;this.z=null;this.zt=0;this.zn=0;this.vb=[];this.park=false}
   add(t,g){
     const T=this.T,v=g(0x0D),rpm=g(0x0C);if(v==null||rpm==null)return;
+    if(rpm>=400&&this.vb.length)this.mars(t);
     if(this.t==null){T.heat*=Math.exp(-Math.max(0,t-T.end)/1000/CAL.cool);if(t-T.end>GAP)T.gap+=(t-T.end)/1000;this.t=t;this.v=v;this.slow=v;return}
     // Kayıt kesildiyse (ekran kapandı, başka uygulamaya geçildi) arayı sürüş gibi sayma, boşluk olarak yaz
     if(t-this.t>GAP){const s=(t-this.t)/1000;T.gap+=s;T.heat*=Math.exp(-s/CAL.cool);T.end=t;this.t=t;this.v=v;this.slow=v;this.slip=0;this.hold=0;this.run=[];this.z=null;return}
@@ -168,6 +188,16 @@ class Analiz{
     if(t>=this.next){this.next=t+5000;this.sample(g)}
     this.t=t;this.v=v;
   }
+  // Motor dururken okunan adaptör voltajı; motor çalışınca marştaki düşüş bulunur.
+  volt(t,V){this.vb.push([t,V]);if(this.vb.length>300)this.vb.shift()}
+  mars(t){
+    const b=this.vb.filter(x=>t-x[0]<60000),once=b.filter(x=>t-x[0]>4000).map(x=>x[1]),son=b.filter(x=>t-x[0]<=4000).map(x=>x[1]);this.vb=[];
+    if(once.length<3)return;const T=this.T,base=median(once);
+    if(T.rest==null&&T.km<.1)T.rest=base;
+    // Düşüş görünmüyorsa marş anı okunamamıştır; iyi sonuç gibi yazma
+    if(son.length&&base-Math.min(...son)>=.5)T.crank=Math.min(T.crank==null?99:T.crank,...son);
+  }
+  isaret(t,g){const m=[t,g(0x0D),g(0x0C),this.t!=null&&!this.why?this.pct():null];if(this.T.marks.length<200)this.T.marks.push(m);return m}
   // Kısa + uzun vadeli toplam, rölanti (r) ve 2000–3500 devir (y) için ayrı.
   // Devir 5 sn sabit kalmadan alınmaz; böylece önceki devirden kalan eski değer karışmaz.
   fuel(t,v,rpm,g){
@@ -188,7 +218,7 @@ class Analiz{
     let s=(v>.5||(ped!=null&&ped>5))&&rpm>400?Math.max(0,rpm-CAL.k1*v):0;
     // Araç dururken kısa gaz (boşta ya da P'de) kaydırma değildir; 1,5 sn'den uzun süren yük yokuşta gazla tutmadır.
     this.hold=v<=.5&&s>CAL.slip&&nm>15?this.hold+dt:0;
-    if(v<=.5&&this.hold<1.5)s=0;
+    if(this.park||(v<=.5&&this.hold<1.5))s=0; // park: usta testinde vites P'de
     T.heat=Math.min(CAL.full*1.5,T.heat+nm*s*Math.PI/30*dt/1000);
     if(s>CAL.slip&&nm>15){this.slip+=dt;this.off=0}else if((this.off+=dt)>1)this.slip=0;
     const h=this.pct();T.hmax=Math.max(T.hmax||0,h);T.slipMax=Math.max(T.slipMax,this.slip);
@@ -251,6 +281,8 @@ function ozet(T,tb){
     if(T.hmax>=CAL.high)izle.push(`Kavramanın tahmini ısı yükü %${say1(T.hmax)} oldu. Dur-kalkta mesafe bırak; titreme veya yanık kokusu olursa baktır.`);
     else if(T.hmax>=CAL.warn||T.slipMax>=CAL.long)izle.push(`Kavrama zorlandı: ısı yükü en çok %${say1(T.hmax)}, en uzun kaydırma ${say1(T.slipMax)} sn (tahmin).`);
     else if(T.starts)ok.push(`Kavrama rahattı, tahmini ısı yükü en çok %${say1(T.hmax)}.`)}
+  if(T.rest!=null&&T.rest<12)izle.push(`Motor çalışmadan önce akü ${say1(T.rest,1)} V: zayıf ya da boşalmış olabilir.`);
+  if(T.crank!=null){if(T.crank<9.6)izle.push(`Marşta voltaj ${say1(T.crank,1)} V’a düştü. Tekrarlarsa aküyü test ettir.`);else ok.push(`Marşta görülen en düşük voltaj ${say1(T.crank,1)} V.`)}
   for(const m in METRIC){const [ad,br,n]=METRIC[m],f=T.f[m];
     if(f&&(+m!==7||trimOk))izle.push(`${ad} ${f[2]==='high'?'yüksek':'düşük'}: ${say1(f[0],n)} ${br}`+(f[1]!=null?`, benzer koşulda normalin ${say1(f[1],n)} ${br}.`:' (genel sınır).'))}
   if(!T.f[5]&&T.cmax!=null&&T.cmax<=110)ok.push(`Motor suyu en çok ${say1(T.cmax)} °C oldu.`);
@@ -258,6 +290,63 @@ function ozet(T,tb){
   if(tb&&tb.diff!=null&&T.pulls.length){if(tb.diff>10)izle.push(`Hızlanma eskisine göre %${say1(tb.diff)} yavaş. Birkaç ölçümde sürerse turbo hattını ve bujileri kontrol ettir.`);else ok.push('Turbo hızlanması önceki ölçümlerle uyumlu.')}
   return {ok,izle};
 }
+// --- usta testi: rölanti, 2500 devir, yeniden rölanti. [bölge, gereken örnek sayısı]
+const ADIM=[['r',45],['y',20],['r',20]];
+const OLC={rpm:0x0C,map:0x0B,load:4,volt:0x42};
+class Rolanti{
+  constructor(){this.i=0;this.a=ADIM.map(()=>({n:0}));this.zt=null;this.last=null;this.next=0;this.R=null;this.iptal='';this.msg='Veri bekleniyor…'}
+  add(t,g){
+    if(this.R||this.iptal)return;
+    const v=g(0x0D),rpm=g(0x0C),c=g(5);if(v==null||rpm==null)return;
+    if(v>3){if(this.a[0].n)this.iptal='Araç hareket etti, test durduruldu.';else{this.zt=null;this.msg='Güvenli bir yerde dur, vitesi P’ye al.'}return}
+    if(this.last!=null&&t-this.last>GAP)this.zt=null;this.last=t;
+    const [z,need]=ADIM[this.i],a=this.a[this.i],head=`Adım ${this.i+1}/3: `;
+    if(rpm<400){this.zt=null;this.msg='Motoru çalıştır.';return}
+    if(c==null){this.msg='Motor suyu sıcaklığı bekleniyor…';return}
+    if(c<70){this.zt=null;this.msg=`Motor ısınıyor (${say1(c)} °C). 70 °C olunca test başlar.`;return}
+    if(z==='r'?rpm>=1100:rpm<2000||rpm>3000){this.zt=null;this.msg=head+(z==='r'?'ayağını gazdan çek, rölantide bekle.':'gaza hafifçe bas, devri 2500 civarında tut.');return}
+    if(this.zt==null)this.zt=t;
+    this.msg=head+(z==='r'?'rölantide bekle':'devri 2500 civarında tut')+`, %${say1(Math.min(99,a.n/need*100))}.`;
+    if(t-this.zt<=5000||t<this.next)return;
+    this.next=t+1000;a.n++;
+    const put=(k,x)=>{if(x!=null){const q=a[k]=a[k]||[0,0];q[0]+=x;q[1]++}};
+    for(const k in OLC)put(k,g(OLC[k]));
+    const s=g(6),l=g(7);if(s!=null&&l!=null&&![1,4,8].includes(g(3)))put('trim',s+l);
+    // Yakıt düzeltmesi hiç gelmezse sonsuza dek bekleme, sonuca "veri yok" yaz
+    if(a.n<need||((a.trim||[0,0])[1]<need/2&&a.n<need*3))return;
+    this.zt=null;if(++this.i<ADIM.length)return;
+    const avg=q=>q?Math.round(q[0]/q[1]*100)/100:null;
+    this.R={t,cool:c,amb:g(0x46),kod:null,s:this.a.map(q=>({rpm:avg(q.rpm),trim:avg(q.trim),map:avg(q.map),load:avg(q.load),volt:avg(q.volt)}))};
+    this.msg='Test bitti.';
+  }
+}
+const yuzde=x=>x==null?'veri yok':(x<0?'−':'+')+'%'+say1(Math.abs(x),1);
+const testTrim=R=>{const a=[R.s[0].trim,R.s[2].trim].filter(x=>x!=null);return {r:a.length?mean(a):null,y:R.s[1].trim}};
+function testBulgu(R){
+  const {r,y}=testTrim(R);if(r==null||y==null)return 'Yakıt düzeltmesi okunamadı, bu testten sonuç çıkmaz.';
+  if(r>15&&Math.abs(y)<=10)return 'Düzeltme yalnız rölantide yüksek. Emme tarafında ölçülmeyen hava (kaçak) şüphesi; duman testi önerilir.';
+  if(r>15&&y>10)return 'Düzeltme iki devirde de yüksek, karışım fakir okunuyor. Yakıt basıncı, enjektörler, hava/basınç sensörleri ve egzoz kaçağı kontrol edilebilir.';
+  if(r<-15||y<-15)return 'Motor yakıtı belirgin kısıyor, karışım zengin okunuyor. Enjektör sızıntısı, yakıt basıncı ve buhar (EVAP) valfi kontrol edilebilir.';
+  if(Math.max(Math.abs(r),Math.abs(y))>15)return 'Düzeltme genel ±%15 sınırının dışında.';
+  return 'Yakıt düzeltmesi iki devirde de genel ±%15 sınırının içinde.';
+}
+const gun=t=>new Date(t).toLocaleString('tr-TR',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function ustaMetni(R,prev,ornek){
+  const o=ornek?['ÖRNEK VERİ: simülasyon, gerçek araç değil','']:[],f=(x,n,b)=>x==null?'veri yok':say1(x,n)+' '+b,q=testTrim(R);
+  o.push('Jeep Renegade 2016, 1.4 MultiAir, DDCT',gun(R.t),`Motor suyu ${f(R.cool,0,'°C')}, dış sıcaklık ${f(R.amb,0,'°C')}`,'');
+  R.s.forEach((s,i)=>o.push(`${['1. Rölanti','2. Yaklaşık 2500 devir','3. Yeniden rölanti'][i]} (${f(s.rpm,0,'d/dk')})`,`Yakıt düzeltmesi, kısa + uzun: ${yuzde(s.trim)}`,`Manifold basıncı ${f(s.map,0,'kPa')}, yük ${s.load==null?'veri yok':'%'+say1(s.load)}, voltaj ${f(s.volt,1,'V')}`,''));
+  o.push('Arıza kodları: '+(R.kod==null?'okunamadı':R.kod.length?R.kod.join(', '):'yanıt veren ünitelerde kayıtlı kod yok'),'','Ön değerlendirme: '+testBulgu(R));
+  if(prev){const e=testTrim(prev);o.push('',`Önceki test (${gun(prev.t)}): rölanti ${yuzde(e.r)}, 2500 devir ${yuzde(e.y)}`,`Bu test: rölanti ${yuzde(q.r)}, 2500 devir ${yuzde(q.y)}`)}
+  o.push('','Ucuz bir OBD2 adaptörüyle okundu. Kesin teşhis değildir.');
+  return o.join('\n');
+}
+function cleanTests(a){
+  const num=x=>typeof x==='number'&&isFinite(x),n=x=>num(x)?x:null;
+  return (Array.isArray(a)?a:[]).filter(R=>R&&num(R.t)&&Array.isArray(R.s)&&R.s.length===3&&R.s.every(x=>x&&typeof x==='object'))
+    .map(R=>({t:R.t,cool:n(R.cool),amb:n(R.amb),kod:Array.isArray(R.kod)?R.kod.filter(k=>/^[PCBU][0-9A-F]{4}$/.test(k)):null,s:R.s.map(x=>({rpm:n(x.rpm),trim:n(x.trim),map:n(x.map),load:n(x.load),volt:n(x.volt)}))}))
+    .sort((x,y)=>x.t-y.t);
+}
+const mergeTests=(a,b)=>[...new Map([...a,...b].map(R=>[R.t,R])).values()].sort((x,y)=>x.t-y.t).slice(-50);
 // Yedekten ya da depodan gelen veri: yalnız beklenen sayı alanları alınır.
 function clean(a){
   const num=x=>typeof x==='number'&&isFinite(x),out=[];
@@ -266,6 +355,7 @@ function clean(a){
     for(const k in T)if(typeof T[k]==='number'||T[k]===null)if(num(q[k]))T[k]=q[k];
     for(const k in q.b||{})if(/^\d+\|\d\|(x|-?\d+)$/.test(k)&&Array.isArray(q.b[k])&&q.b[k].length===2&&q.b[k].every(num))T.b[k]=[...q.b[k]];
     for(const z of ['r','y']){const y=q.y&&q.y[z];if(Array.isArray(y)&&y.length===2&&y.every(num))T.y[z]=[...y]}
+    for(const m of Array.isArray(q.marks)?q.marks.slice(0,200):[])if(Array.isArray(m)&&m.length===4&&num(m[0])&&m.slice(1).every(x=>x===null||num(x)))T.marks.push([...m]);
     for(const m in METRIC){const f=q.f&&q.f[m];if(Array.isArray(f)&&num(f[0])&&(f[1]===null||num(f[1]))&&(f[2]==='high'||f[2]==='low'))T.f[m]=[f[0],f[1],f[2]]}
     for(const u of Array.isArray(q.pulls)?q.pulls:[])if(u&&num(u.t)&&num(u.k)&&num(u.sec)&&u.k>0&&u.sec>0)T.pulls.push({t:u.t,k:u.k,sec:u.sec,b:num(u.b)?u.b:null});
     out.push(T);
@@ -275,7 +365,7 @@ function clean(a){
 const merge=(a,b)=>{const m=new Map(a.map(x=>[x.id,x]));for(const x of b){const o=m.get(x.id);if(!o||x.end>=o.end)m.set(x.id,x)}return [...m.values()].sort((x,y)=>x.id-y.id).slice(-500)};
 // Ham kayıt → CSV satırları. 5 sn'den uzun kesinti ayrı satır olur.
 function csvRows(rec,last){
-  let o='';for(const [t,p,v] of rec){if(last!=null&&t-last>GAP)o+=`${last};;BOŞLUK;${((t-last)/1000).toFixed(1)};sn\n`;last=t;if(PID[p])o+=[t,'01'+hex(p),PID[p][0],v.toFixed(3),PID[p][1]].join(';')+'\n'}
+  let o='';for(const [t,p,v] of rec){if(last!=null&&t-last>GAP)o+=`${last};;BOŞLUK;${((t-last)/1000).toFixed(1)};sn\n`;last=t;if(p===0)o+=`${t};;İŞARET;${v};\n`;else if(PID[p])o+=[t,'01'+hex(p),PID[p][0],v.toFixed(3),PID[p][1]].join(';')+'\n'}
   return [o,last]}
 // Simülasyon da gerçek ELM metni üretir; aynı ayrıştırıcıdan geçer.
 const SIM=[3,4,5,6,7,0xB,0xC,0xD,0xE,0xF,0x11,0x1F,0x2F,0x33,0x42,0x46,0x49];
@@ -289,10 +379,10 @@ function simCar(t){
   const v=(80-p)*7;return {v,r:Math.max(850,45*v),ped:15,load:15,map:30};
 }
 // Simülasyonun geçmişi de örnektir; gerçek kayıtlarla karışmaz.
-function simPast(now){return [5,4,3,2,1].map((d,i)=>{const T=newTrip(now-d*86400e3*20);T.end=T.id+1500e3;T.sec=1500;T.km=14+i;T.starts=18;T.vmax=88;T.hmax=38+i*3;T.cmax=93;
+function simPast(now){return [5,4,3,2,1].map((d,i)=>{const T=newTrip(now-d*86400e3*20);T.end=T.id+1500e3;T.sec=1500;T.km=14+i;T.starts=18;T.vmax=88;T.hmax=38+i*3;T.cmax=93;T.rest=12.5;T.crank=10.4-i*.1;T.y={r:[(3+i*1.5)*20,20],y:[(1+i%2)*20,20]};
   for(const m of [[5,91],[0x42,14.1],[7,2],[0x0F,27]])for(let b=0;b<4;b++)T.b[m[0]+'|'+b+'|1']=[(m[1]+i%2*.2)*60,60];
   const k=[3.3,3.35,3.25,3.6,3.65][i];T.pulls=[{t:T.id+6e5,k:78,sec:k,b:1.04},...(i<2?[{t:T.id+9e5,k:78,sec:k+.05,b:1.02}]:[])];return T})}
-function simReply(cmd,t){
+function simReply(cmd,t,park){
   if(cmd==='ATZ'||cmd==='ATI')return 'ELM327 v1.5';
   if(cmd==='ATDPN')return 'A7';
   if(cmd==='ATRV')return '14.1V';
@@ -302,7 +392,7 @@ function simReply(cmd,t){
   const p=parseInt(cmd.slice(2),16);
   if(p%32===0){const m=[0,0,0,0];for(const x of SIM)if(x>p&&x<=p+32)m[(x-p-1)>>3]|=128>>((x-p-1)&7);if(SIM.some(x=>x>p+32))m[3]|=1;return out([0x41,p,...m])}
   if(!SIM.includes(p))return 'NO DATA';
-  const {v,r,ped,load,map}=simCar(t);
+  const {v,r,ped,load,map}=park?{v:0,r:park,ped:15,load:18,map:35}:simCar(t);
   const one={4:load*2.55,5:138,6:129,7:131,0xB:map,0xD:v,0xE:150,0xF:68,0x11:ped*2.55,0x2F:150,0x33:101,0x46:54,0x49:ped*2.55};
   const two={3:512,0xC:r*4,0x1F:900+t,0x42:14100};
   const n=Math.round(two[p]===undefined?one[p]:two[p]);
@@ -342,6 +432,7 @@ function draw(){
   const live=S.live&&A&&A.t!=null,h=live&&!A.why?A.pct():null;
   $('clutch').className=live?'l'+A.lvl:'';$('c-pct').textContent=h==null?'–':'%'+say1(h);$('c-bar').style.width=(h||0)+'%';
   const msg=live?A.advice():'Bağlanınca hesaplanır.';if($('c-msg').textContent!==msg)$('c-msg').textContent=msg;
+  $('mark').disabled=!S.on||!A;testUi();
   if(S.rate!=null)$('scan').textContent=`${all().length} veri destekleniyor, saniyede ${S.rate.toFixed(1).replace('.',',')} değer okunuyor.`+(S.mode==='simülasyon'?' (simülasyon)':'');
 }
 const all=()=>[...new Set(Object.values(S.ecus).flat())].sort((a,b)=>a-b);
@@ -352,9 +443,9 @@ function list(){
 function report(){
   return JSON.stringify({kaynak:S.mode,tarih:new Date().toLocaleString('tr-TR'),tarayici:navigator.userAgent,adaptor:S.adapter,baglanti:S.link,adaptorHatirlama:canRemember,paylasim:!!navigator.canShare,ekranKilidi:!!navigator.wakeLock,protokol:S.protocol,
     destek:Object.fromEntries(Object.entries(S.ecus).map(([k,v])=>[k,v.map(p=>'01'+hex(p))])),degerSn:S.rate&&+S.rate.toFixed(1),hatali:S.errors,
-    son:Object.fromEntries(Object.entries(S.vals).map(([p,v])=>[PID[p][0],+v.toFixed(2)])),arizaKodlari:S.dtc,yolculuk:A&&{...A.T,ozet:ozet(A.T,turbo(trips()))},kayitSayisi:S.rec.length,hamKayit:S.hamOk==null?'henüz yok':S.hamOk?S.sent+' okuma saklandı':'saklanamadı',ham:[...new Set([...S.raw.slice(0,30),...S.raw.slice(-30)])]},null,1);
+    testler:testler().slice(-3),son:Object.fromEntries(Object.entries(S.vals).map(([p,v])=>[PID[p][0],+v.toFixed(2)])),arizaKodlari:S.dtc,yolculuk:A&&{...A.T,ozet:ozet(A.T,turbo(trips()))},kayitSayisi:S.rec.length,hamKayit:S.hamOk==null?'henüz yok':S.hamOk?S.sent+' okuma saklandı':'saklanamadı',ham:[...new Set([...S.raw.slice(0,30),...S.raw.slice(-30)])]},null,1);
 }
-function ui(on){$('stop').disabled=!on;$('readdtc').disabled=!on;$('connect').disabled=on||!canBle;$('demo').disabled=on}
+function ui(on){$('stop').disabled=!on;$('readdtc').disabled=!on;$('connect').disabled=on||!canBle;$('demo').disabled=on;if(!on&&test){test=null;$('t-msg').textContent='Bağlantı durdu, test yarım kaldı.'}testUi()}
 
 async function query(p){
   const raw=await elm.send('01'+hex(p)),r=reply(raw,p);
@@ -363,6 +454,7 @@ async function query(p){
   if(v!=null){S.vals[p]=v;S.at[p]=Date.now();S.rec.push([Date.now(),p,v])}
   return true;
 }
+async function adaptorVolt(){const m=/^(\d{1,2}(?:\.\d+)?)\s*V?$/i.exec(await elm.send('ATRV').catch(()=>''));if(!m||+m[1]<4||+m[1]>18)return null;S.volt=m[1].replace('.',',');return +m[1]}
 async function session(token){
   say('Adaptör hazırlanıyor…');S.ecus={};
   await elm.send('ATZ',5000).catch(()=>{});await wait(300);
@@ -383,18 +475,21 @@ async function session(token){
   if(!known.length)throw kesin('Araç yanıt verdi ama tanıdığımız bir canlı veri listelemedi. Raporu gönder.');
   say(S.mode==='simülasyon'?(canBle?'Simülasyon çalışıyor. Değerler örnektir.':'Simülasyon çalışıyor, değerler örnektir. '+why):'Araca bağlı. Canlı veri okunuyor.');
   S.live=true;
-  let i=0,j=0,n=0,t=performance.now(),miss=0,bos=0;
+  let i=0,j=0,n=0,t=performance.now(),miss=0,bos=0,rv=0;
   while(token===run){
     for(const p of [...fast,...(trims.length?[trims[j++%trims.length]]:[]),...(slow.length?[slow[i++%slow.length]]:[])]){
       if(token!==run)return;
       let ok=false;
       try{ok=await query(p);miss=0;n++}catch(e){S.errors++;if(token===run&&(elm.dead||++miss>5))throw new Error('Bağlantı koptu.')}
-      if(ok){bos=0;since=Date.now()}else if(++bos>=20&&token===run)throw new Error('Araç yanıt vermiyor, kontak kapalı olabilir.')
+      if(ok){bos=0;since=Date.now()}else if(++bos>=20&&token===run)throw new Error('Araç yanıt vermiyor, kontak kapalı olabilir.');
+      // Motor dururken voltajı sık oku ki marştaki düşüş yakalansın; adaptör desteklemiyorsa bırak
+      if(ok&&S.vals[0x0C]<400&&rv<3&&token===run){const V=await adaptorVolt();if(V==null)rv++;else{rv=0;A.volt(Date.now(),V)}}
     }
     const now=performance.now();if(now-t>2000){S.rate=n*1000/(now-t);n=0;t=now}
     // Eski değerle hesap yapma: hızlı veriler 3, yakıt düzeltmesi 5, yavaşlar 30 sn geçerli
     const T0=Date.now(),g=p=>S.at[p]!=null&&T0-S.at[p]<(fast.includes(p)?3000:trims.includes(p)?5000:30000)?S.vals[p]:null;
-    const lvl=A.lvl;if(S.at[0x0C])A.add(S.at[0x0C],g);if(A.lvl>lvl)beep(A.lvl);
+    const lvl=A.lvl;A.park=!!test;if(S.at[0x0C])A.add(S.at[0x0C],g);if(A.lvl>lvl)beep(A.lvl);
+    if(test&&S.at[0x0C]){const a=test.i;test.add(S.at[0x0C],g);if(test.i>a)beep(0);if(test.R||test.iptal)testBitti()}
     draw();if(T0-shown>1000){shown=T0;panels()}if(T0-saved>15000){saved=T0;save()}if(T0-flushed>5000){flushed=T0;flush()}
   }
 }
@@ -436,12 +531,70 @@ function beep(l){
   if(!$('sound').checked||!audio)return;
   for(let i=0;i<=l;i++){const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime+i*.3;o.frequency.value=l===2?990:660;v.gain.value=.2;o.connect(v);v.connect(audio.destination);o.start(t);o.stop(t+.18)}
 }
+// --- usta testi, işaret, eğilim
+const ONCE='Test için önce araca bağlan.',TKEY='renegade-obd-test';
+let test=null,ornekTest=null,secili=null;
+function testler(){try{return cleanTests(JSON.parse(localStorage.getItem(TKEY)||'[]'))}catch(e){return []}}
+function putTests(a){try{localStorage.setItem(TKEY,JSON.stringify(a));return true}catch(e){return false}}
+function testUi(){
+  const b=$('test'),l=test?'Testi iptal et':'Testi başlat';if(b.textContent!==l)b.textContent=l;b.disabled=!test&&!S.live;
+  if(S.live&&$('t-msg').textContent===ONCE)$('t-msg').textContent='Hazır olunca testi başlat.';
+  if(test&&$('t-msg').textContent!==test.msg)$('t-msg').textContent=test.msg;
+}
+function raporMetni(){
+  if(S.mode==='simülasyon')return ornekTest?ustaMetni(ornekTest,null,true):'';
+  const a=testler();return a.length?ustaMetni(a[a.length-1],a[a.length-2],false):'';
+}
+function testGoster(){const m=raporMetni();$('t-rapor').textContent=m;$('t-share').hidden=!m}
+async function testBitti(){
+  const q=test,token=run;test=null;
+  if(q.iptal){$('t-msg').textContent=q.iptal;testUi();return}
+  $('t-msg').textContent='Arıza kodları okunuyor…';testUi();
+  const kod=await readCodes();q.R.kod=kod;
+  if(S.mode==='simülasyon'){if(token!==run)return;ornekTest=q.R}
+  else if(!putTests(mergeTests(testler(),[q.R]))){$('t-msg').textContent='Test bitti ama saklanamadı: tarayıcı izin vermiyor ya da yer dolu.';$('t-rapor').textContent=ustaMetni(q.R,null,false);return}
+  $('t-msg').textContent='Test bitti, rapor hazır.';testGoster();
+}
+$('test').onclick=()=>{if(test){test=null;$('t-msg').textContent='Test iptal edildi.'}else{test=new Rolanti();$('t-ok').textContent=''}testUi()};
+$('t-share').onclick=async()=>{
+  const t=$('t-rapor').textContent;
+  if(navigator.maxTouchPoints>1&&navigator.share)try{await navigator.share({text:t});return}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(t);$('t-ok').textContent='Rapor kopyalandı.'}catch(e){$('t-ok').textContent='Paylaşılamadı. Aşağıdaki metni seçip kopyala.'}};
+const saat=t=>new Date(t).toLocaleTimeString('tr-TR');
+$('mark').onclick=()=>{
+  if(!A||!S.on)return;const t=Date.now(),g=p=>S.live&&t-S.at[p]<3000?S.vals[p]:null;
+  A.isaret(t,g);S.rec.push([t,0,A.T.marks.length]);save();flush();
+  $('mark-msg').textContent=`İşaretlendi: ${saat(t)} (${A.T.marks.length}. işaret)`;panels()};
+$('view').onclick=()=>{const on=document.body.classList.toggle('surus');$('view').textContent=on?'Normal ekran':'Sürüş ekranı';$('view').setAttribute('aria-pressed',on);scrollTo(0,0)};
+const kisa=t=>new Date(t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'});
+const nokta=q=>`${kisa(q.t)}: rölantide ${yuzde(q.r)}, 2000–3500 devirde ${yuzde(q.y)}`;
+function egilim(all,ex){
+  const d=all.map(T=>({t:T.id,...yakit(T)})).filter(q=>q.r!=null||q.y!=null).slice(-20);
+  $('egilim-tablo').innerHTML=[...d].reverse().map(q=>`<div class="row"><span>${nokta(q)}</span></div>`).join('')||'<p class="soft">Henüz veri yok.</p>';
+  if(d.length<2){$('egilim').innerHTML=`<p>${d.length?nokta(d[0])+'. Grafik için bir yolculuk daha gerekiyor.':'Isınmış motorla en az iki yolculuktan sonra grafik oluşur.'}</p>`}
+  else{
+    const v=d.flatMap(q=>[q.r,q.y]).filter(x=>x!=null),hi=Math.max(20,...v)+3,lo=Math.min(-20,...v)-3,X=i=>44+i*300/(d.length-1),Y=x=>10+(hi-x)/(hi-lo)*170;
+    let s=[15,0,-15].map(k=>`<path d="M40 ${Y(k)}H350" stroke="var(--line)" stroke-width="1"${k?' stroke-dasharray="4 4"':''}/><text x="34" y="${Y(k)+4}" text-anchor="end">${k<0?'−':k?'+':''}${Math.abs(k)}</text>`).join('');
+    for(const [k,c] of [['r','--s1'],['y','--s2']]){const p=d.map((q,i)=>[i,q[k]]).filter(q=>q[1]!=null);
+      s+=`<path d="M${p.map(q=>X(q[0])+' '+Y(q[1])).join('L')}" fill="none" stroke="var(${c})" stroke-width="2"/>`+p.map(q=>`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="4" fill="var(${c})" stroke="var(--bg)" stroke-width="2"/>`).join('')}
+    s+=`<text x="44" y="202">${kisa(d[0].t)}</text><text x="350" y="202" text-anchor="end">${kisa(d[d.length-1].t)}</text>`;
+    const w=300/(d.length-1);s+=d.map((q,i)=>`<rect data-t="${q.t}" x="${X(i)-w/2}" y="0" width="${w}" height="190" fill="transparent"/>`).join('');
+    $('egilim').innerHTML=`<div class="key"><span style="--c:var(--s1)">Rölanti</span><span style="--c:var(--s2)">2000–3500 devir</span></div><svg id="trend" viewBox="0 0 360 208" role="img" aria-label="Yolculuklara göre yakıt düzeltmesi, yüzde. Sayılar aşağıdaki listede.">${s}</svg><p id="trend-oku">${nokta(d.find(q=>q.t===secili)||d[d.length-1])}${ex}</p>`;
+  }
+  const b=all.filter(T=>T.rest!=null||T.crank!=null).slice(-6).reverse(),f=x=>x==null?'ölçülemedi':say1(x,1)+'\u00a0V';
+  $('aku').innerHTML=b.map(T=>`<div class="row"><span>${kisa(T.id)}: motor kapalıyken ${f(T.rest)}</span><b>marşta ${f(T.crank)}</b></div>`).join('')+(b.length&&ex?`<p>${ex}</p>`:'')||'<p>Henüz ölçüm yok.</p>';
+}
+const sec=e=>{const t=e.target.dataset&&e.target.dataset.t;if(t){secili=+t;panels()}};
+$('egilim').addEventListener('click',sec);
+$('egilim').addEventListener('pointermove',e=>{const t=e.target.dataset&&e.target.dataset.t;if(t&&+t!==secili)sec(e)});
+const isaretler=T=>T.marks.length?`<h3>İşaretlediğin anlar</h3><ul>${T.marks.map(m=>`<li>${saat(m[0])}: ${m[1]==null?'o an veri yoktu':`${say1(m[1])} km/sa, ${m[2]==null?'–':say1(m[2])} d/dk${m[3]==null?'':`, kavrama ısı yükü %${say1(m[3])} (tahmin)`}`}</li>`).join('')}</ul>`:'';
 const li=(h,a)=>a.length?`<div><h3>${h}</h3><ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:'';
 const line=T=>`${say1(T.sec/60)} dk, ${say1(T.km,1)} km. ${T.starts} kalkış, zamanın %${say1(T.sec?T.idle/T.sec*100:0)} kadarı dururken geçti. En yüksek hız ${say1(T.vmax)} km/sa.${T.gap>=5?` Kayıt toplam ${say1(T.gap)} sn kesildi.`:''}`;
 const trimLine=T=>{const q=yakit(T),f=x=>x==null?'veri yok':(x<0?'−':'+')+'%'+say1(Math.abs(x),1);return q.r==null&&q.y==null?'':`<p>Yakıt düzeltmesi, kısa + uzun toplam: rölantide <b>${f(q.r)}</b>, 2000–3500 devirde <b>${f(q.y)}</b>.</p>`};
 function panels(){
   const all=trips(),tb=turbo(all),ex=S.mode==='simülasyon'?' <span class="soft">(örnek veri)</span>':'';
-  if(A&&A.T.sec>5){const o=ozet(A.T,tb);$('trip').innerHTML=`<p class="big">${o.izle.length?o.izle.length+' konuyu takip et.':'Takip edilecek bir şey görünmüyor.'}${ex}</p><p>${line(A.T)}</p>${trimLine(A.T)}<div class="two">${li('Takip et',o.izle)}${li('Normal',o.ok)}</div>`}
+  if(A&&A.T.sec>5){const o=ozet(A.T,tb);$('trip').innerHTML=`<p class="big">${o.izle.length?o.izle.length+' konuyu takip et.':'Takip edilecek bir şey görünmüyor.'}${ex}</p><p>${line(A.T)}</p>${trimLine(A.T)}<div class="two">${li('Takip et',o.izle)}${li('Normal',o.ok)}</div>${isaretler(A.T)}`}
+  egilim(all,ex);testGoster();
   const past=all.filter(T=>!A||T.id!==A.T.id).slice(-8).reverse();
   $('past').innerHTML=past.map(T=>{const o=ozet(T,null);return `<div class="row"><span>${new Date(T.id).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})}: ${line(T)}${o.izle.length?' Takip: '+o.izle.join(' '):''}</span></div>`}).join('')||'<p class="soft">Kayıtlı yolculuk yok.</p>';
   const c=A?A.cur:{},w={learn:'öğreniliyor',ok:'normal',high:'yüksek',low:'düşük'};
@@ -533,7 +686,7 @@ async function remembered(){
   const d=(await navigator.bluetooth.getDevices().catch(()=>[])).find(x=>x.id===id);
   if(d&&!S.on&&!opened){d.eski=true;device=d;want=true;start('araç',openKnown)}
 }
-async function openSim(){const t0=Date.now(),e=new Elm(async s=>{setTimeout(()=>e.feed(simReply(s.trim(),(Date.now()-t0)/1000)+'\r\r>'),45)},log);elm=e;S.adapter='Simülasyon'}
+async function openSim(){const t0=Date.now(),e=new Elm(async s=>{setTimeout(()=>e.feed(simReply(s.trim(),(Date.now()-t0)/1000,test&&!test.R?ADIM[test.i][0]==='y'?2500:800:0)+'\r\r>'),45)},log);elm=e;S.adapter='Simülasyon'}
 
 const sound=()=>{try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}};
 addEventListener('pointerdown',sound,{once:true});
@@ -543,20 +696,21 @@ addEventListener('pagehide',()=>{save();flush()});document.addEventListener('vis
   since=Date.now();awake();if(want&&!S.on&&opened&&device&&$('auto').checked)start('araç',openKnown)});
 $('auto').checked=recall(OTO)!=='0';$('auto').onchange=()=>keep(OTO,$('auto').checked?'1':'0');
 $('backup').hidden=framed;
-$('backup').onclick=()=>{save();const a=stored();if(!a.length){$('store').textContent='Yedeklenecek yolculuk yok.';return}
-  const u=URL.createObjectURL(new Blob([JSON.stringify({v:1,trips:a})],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='renegade-obd-yedek.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),9999);$('store').textContent=a.length+' yolculuk yedeklendi.'};
+$('backup').onclick=()=>{save();const a=stored(),b=testler();if(!a.length&&!b.length){$('store').textContent='Yedeklenecek kayıt yok.';return}
+  const u=URL.createObjectURL(new Blob([JSON.stringify({v:1,trips:a,tests:b})],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='renegade-obd-yedek.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),9999);$('store').textContent=`${a.length} yolculuk, ${b.length} test yedeklendi.`};
 $('restore').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const a=clean(JSON.parse(await f.text()).trips);if(!a.length)throw 0;if(put(merge(stored(),a)))$('store').textContent=a.length+' yolculuk yüklendi, var olanlarla birleştirildi.';if(!S.on){A=null;panels()}}
+  try{const j=JSON.parse(await f.text()),a=clean(j.trips),b=cleanTests(j.tests);if(!a.length&&!b.length)throw 0;if(put(merge(stored(),a)))$('store').textContent=putTests(mergeTests(testler(),b))?`${a.length} yolculuk, ${b.length} test yüklendi, var olanlarla birleştirildi.`:'Yolculuklar yüklendi ama testler saklanamadı.';if(!S.on){A=null;panels()}}
   catch(x){$('store').textContent='Bu dosya geçerli bir yedek değil. Kayıtların değişmedi.'}};
 $('stop').onclick=()=>{want=false;stop();say('Durduruldu. Raporu kopyalayabilirsin.')};
-$('readdtc').onclick=async()=>{
+$('readdtc').onclick=()=>readCodes();
+async function readCodes(){
   try{const r=frames(await elm.send('03',6000)).filter(([,d])=>d[0]===0x43);
-    if(!r.length){$('dtc').textContent='Araç kod isteğine anlaşılır bir yanıt vermedi.';return}
+    if(!r.length){$('dtc').textContent='Araç kod isteğine anlaşılır bir yanıt vermedi.';return null}
     S.dtc=Object.fromEntries(r.map(([id,d])=>[id,codes(d)]));const c=[...new Set(Object.values(S.dtc).flat())];
-    $('dtc').textContent=(c.length?'Kayıtlı kodlar: '+c.join(', '):'Yanıt veren ünitelerde kayıtlı kod yok.')+(S.mode==='simülasyon'?' (simülasyon)':'')}
-  catch(e){$('dtc').textContent='Kodlar okunamadı: '+e.message}
-};
+    $('dtc').textContent=(c.length?'Kayıtlı kodlar: '+c.join(', '):'Yanıt veren ünitelerde kayıtlı kod yok.')+(S.mode==='simülasyon'?' (simülasyon)':'');return c}
+  catch(e){$('dtc').textContent='Kodlar okunamadı: '+e.message;return null}
+}
 $('copy').onclick=async()=>{const t=report();$('report').textContent=t;try{await navigator.clipboard.writeText(t);$('copied').textContent='Rapor kopyalandı.'}catch(e){$('report').parentElement.open=true;$('copied').textContent='Otomatik kopyalanamadı. Aşağıdaki metni seçip kopyala.'}};
 $('report').parentElement.ontoggle=()=>{$('report').textContent=report()};
 $('csv').hidden=framed;

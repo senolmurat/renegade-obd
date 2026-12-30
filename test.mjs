@@ -1,6 +1,6 @@
 import fs from 'fs';import assert from 'assert';
 const src=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8').split('/*core*/')[1].split('/*end*/')[0];
-const {frames,reply,bits,decode,codes,Elm,simReply,simCar,simPast,Analiz,newTrip,turbo,ozet,clean,merge,yakit,csvRows}=new Function(src+';return {frames,reply,bits,decode,codes,Elm,simReply,simCar,simPast,Analiz,newTrip,turbo,ozet,clean,merge,yakit,csvRows}')();
+const {frames,reply,bits,decode,codes,Elm,simReply,simCar,simPast,Analiz,newTrip,turbo,ozet,clean,merge,yakit,csvRows,Rolanti,ustaMetni,testBulgu,testTrim,cleanTests,mergeTests}=new Function(src+';return {frames,reply,bits,decode,codes,Elm,simReply,simCar,simPast,Analiz,newTrip,turbo,ozet,clean,merge,yakit,csvRows,Rolanti,ustaMetni,testBulgu,testTrim,cleanTests,mergeTests}')();
 const eq=assert.deepStrictEqual;
 eq(reply('SEARCHING...\r7E8064100BE3FA813\r7E9064100980C0001',0).map(x=>x[0]),['7E8','7E9']); // iki beyin
 eq(decode(0x0C,reply('18DAF11004410C1AF8',0x0C)[0][1]),1726);
@@ -48,4 +48,19 @@ const ara=new Analiz(newTrip(1e12),[]);for(const t of [0,600,1200,301200,301800]
 eq(ara.T.gap,300);assert(Math.abs(ara.T.sec-1.8)<.01&&ara.T.km<.03);
 eq(decode(0x44,[0,1]),null);eq(decode(0x34,[0x80,0,0x80,0]),1);
 eq(csvRows([[1000,5,94],[9000,5,95]])[0].split('\n')[1],'1000;;BOŞLUK;8.0;sn');
+// --- işaret, akü, usta testi
+eq(csvRows([[1000,5,94],[1100,0,1]])[0].split('\n')[1],'1100;;İŞARET;1;');
+eq(demo.isaret(5,p=>p===0x0D?40:null).slice(0,3),[5,40,null]);eq(clean(JSON.parse(JSON.stringify([demo.T])))[0],demo.T);
+eq(clean([{id:1,end:2,marks:[['<b>',1,1,1],[1,2,3,null],[1,2]]}])[0].marks,[[1,2,3,null]]);
+const mars=(dip,bekle=20)=>{const a=new Analiz(newTrip(1e12),[]);let t=1e12;const g=r=>p=>({0x0D:0,0x0C:r})[p]??null;for(let i=0;i<bekle;i++){a.volt(t,12.4);a.add(t,g(0));t+=500}for(const x of dip){a.volt(t,x);t+=200}a.add(t,g(900));return a.T};
+eq([mars([9.1,10.2]).rest,mars([9.1,10.2]).crank],[12.4,9.1]);eq(mars([12.4]).crank,null);eq(mars([9],1).rest,null); // kaçan marş ve az örnek uydurulmaz
+assert(ozet(mars([9.1]),null).izle.some(x=>x.includes('Marşta')));
+const T3=(tr,ty,ex={},sn=200)=>{const q=new Rolanti();let t=1e12;for(let i=0;i<sn/.7&&!q.R&&!q.iptal;i++,t+=700){const y=q.i===1,m={0x0D:0,0x0C:y?2500:760,5:92,6:0,7:y?ty:tr,3:2,0x0B:40,4:2,0x42:14.1,...ex};q.add(t,p=>m[p]??null)}return q};
+const k1=T3(22,-3);assert(k1.R);eq(testTrim(k1.R),{r:22,y:-3});assert(testBulgu(k1.R).includes('duman testi'));
+assert(testBulgu(T3(20,18).R).includes('fakir'));assert(testBulgu(T3(-20,-18).R).includes('zengin'));assert(testBulgu(T3(2,1).R).includes('içinde'));
+eq(T3(22,-3,{5:50}).R,null);{const h=T3(22,-3,{0x0D:20});assert(!h.iptal&&h.msg.includes('dur'));const j=T3(22,-3,{},20);j.add(2e12,p=>({0x0D:20,0x0C:1500})[p]??null);assert(j.iptal)}eq(T3(22,-3,{0x0C:1500}).R,null); // soğuk, hareketli, yanlış devir
+const yok=T3(0,0,{6:null},600);assert(yok.R&&testBulgu(yok.R).includes('okunamadı')); // düzeltme yoksa sonuç uydurma
+eq(cleanTests(JSON.parse(JSON.stringify([k1.R,{t:1},null]))),[k1.R]);eq(mergeTests([k1.R],[k1.R]).length,1);
+const mt=ustaMetni({...k1.R,kod:['P0171']},T3(2,1).R,true);assert(mt.startsWith('ÖRNEK VERİ')&&mt.includes('P0171')&&mt.includes('Önceki test')&&!/undefined|NaN|null/.test(mt));
+const P=new Analiz(newTrip(1e12),[]);P.park=true;for(let t=0;t<30000;t+=600)P.add(1e12+t,p=>({0x0D:0,0x0C:2500,4:60,0x49:30})[p]??null);eq(P.T.heat,0); // P'de test kavramayı ısıtmış sayılmaz
 console.log('tamam');
